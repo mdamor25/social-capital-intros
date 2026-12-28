@@ -218,8 +218,43 @@ footer {
   text-transform: none;
 }
 #status {
-  min-height: 45px;
-  padding-bottom: 12px;
+  min-height: 25px;
+  overflow-wrap: anywhere;
+}
+#search {
+  max-width: 100%;
+  width: 210px;
+  background: #fffcf6;
+}
+#nextStep {
+  margin: 12px 0;
+  font: 600 16px/1.5 system-ui;
+}
+#latest {
+  margin-top: 8px;
+}
+#error,
+.story {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#detail small {
+  display: block;
+}
+dialog {
+  max-height: 94dvh;
+}
+select {
+  appearance: none;
+  padding-right: 26px !important;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%) !important;
+  background-position:
+    calc(100% - 12px) 52%,
+    calc(100% - 7px) 52% !important;
+  background-size: 5px 5px !important;
+  background-repeat: no-repeat !important;
 }
 dialog {
   background: #fffaf1;
@@ -272,6 +307,15 @@ fieldset {
   margin-bottom: 10px;
 }
 @media (max-width: 730px) {
+  #search {
+    width: 100%;
+  }
+  .bar label {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
   .columns {
     display: block;
   }

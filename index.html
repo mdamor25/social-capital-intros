@@ -28,7 +28,14 @@
         </div>
         <button class="solid" id="add">+ Add someone</button>
       </div>
+      <p id="status" role="status"></p>
       <div class="bar">
+        <input
+          type="search"
+          id="search"
+          aria-label="Find a guest or note"
+          placeholder="Find a guest or note"
+        />
         <label
           >Assigned to
           <select id="who">
@@ -42,11 +49,14 @@
           <select id="filter">
             <option>Everyone</option>
             <option>Due now</option>
+            <option>Waiting for reply</option>
+            <option>Scheduled</option>
+            <option>Campus events</option>
             <option>Connectors</option>
             <option>Closed</option>
           </select></label
         >
-        <button id="handoff">Download follow-ups ↓</button>
+        <button id="handoff">Download follow-ups</button>
       </div>
       <div class="columns">
         <div>
@@ -57,11 +67,10 @@
       </div>
       <footer>
         <span id="mode">Sample contacts · All names are fictional</span
-        ><span
+        ><span id="storage"
           >In this tab only. Save a file before leaving. Nothing is sent.</span
         ><button id="demo">Load sample</button>
       </footer>
-      <p id="status" role="status"></p>
       <dialog id="dialog">
         <form id="edit">
           <div class="split">
@@ -69,12 +78,27 @@
             <button type="button" id="dismiss">Close</button>
           </div>
           <label>Name<input id="name" required maxlength="80" /></label>
+          <label
+            >Email, LinkedIn or other contact<input
+              id="contact"
+              maxlength="240"
+          /></label>
           <div class="two">
             <label>Interested in<select id="kind"></select></label
             ><label>Assigned to<select id="owner"></select></label
             ><label>Status<select id="stage"></select></label
-            ><label>Next touch<input type="date" id="due" required /></label>
+            ><label
+              >Follow up or prep by<input type="date" id="due" required
+            /></label>
+            <label>Last contact<input type="date" id="last" /></label>
+            <label>Event or interview<input type="date" id="event" /></label>
           </div>
+          <label
+            >Next step<input
+              id="next"
+              maxlength="240"
+              placeholder="Confirm the room with the club"
+          /></label>
           <fieldset>
             <legend>Who could introduce us?</legend>
             <div id="via"></div>
@@ -87,7 +111,10 @@
             ></textarea>
           </label>
           <p id="error" role="alert"></p>
-          <button class="solid">Save person</button>
+          <button class="solid" id="save">Save person</button>
+          <button hidden type="button" id="latest">
+            Load latest version and discard draft
+          </button>
         </form>
       </dialog>
     </main>

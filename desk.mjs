@@ -1,4 +1,5 @@
 import {
+  active,
   sample,
   day,
   validate,
@@ -11,6 +12,22 @@ import {
   stages,
 } from './intros.mjs'
 const $ = (id) => document.getElementById(id)
+const team = document.body.dataset.mode === 'team'
+const fields = [
+  'name',
+  'note',
+  'kind',
+  'owner',
+  'stage',
+  'due',
+  'last',
+  'event',
+  'contact',
+  'next',
+]
+let revision = -1,
+  saving = false,
+  original
 const now = new Date()
 const today = new Date(now - now.getTimezoneOffset() * 60000)
   .toISOString()
@@ -21,7 +38,7 @@ const fmt = (date) =>
     day: 'numeric',
     timeZone: 'UTC',
   })
-let people = sample(today),
+let people = team ? [] : sample(today),
   selected = 3,
   editing,
   dirty = false,
@@ -41,22 +58,37 @@ function button(label, fn, cls = '') {
 function draw() {
   const owner = $('who').value,
     filter = $('filter').value
-  const tasks = queue(people, today, owner)
+  const term = $('search').value.trim().toLowerCase()
+  const matches = (p) =>
+    [p.name, p.note, p.contact, p.next].some((v) =>
+      v.toLowerCase().includes(term),
+    )
+  const tasks = queue(people, today, owner).filter(matches)
   const due = tasks.filter((p) => p.dueNow)
   const all = people
+    .filter(matches)
     .filter((p) => owner === 'All' || p.owner === owner)
     .sort((a, b) => a.name.localeCompare(b.name))
   const shown =
     filter === 'Due now'
       ? due
-      : filter === 'Connectors'
-        ? all.filter((p) => p.kind === 'Connector')
-        : filter === 'Closed'
-          ? all.filter((p) => p.stage === 'Closed')
-          : [
-              ...tasks,
-              ...all.filter((p) => !['To ask', 'Asked'].includes(p.stage)),
-            ]
+      : filter === 'Waiting for reply'
+        ? tasks.filter((p) => p.stage === 'Asked')
+        : filter === 'Scheduled'
+          ? tasks
+              .filter((p) => p.stage === 'Scheduled')
+              .sort((a, b) => a.event.localeCompare(b.event))
+          : filter === 'Campus events'
+            ? all.filter(
+                (p) =>
+                  ['Campus event', 'Both'].includes(p.kind) &&
+                  p.stage !== 'Closed',
+              )
+            : filter === 'Connectors'
+              ? all.filter((p) => p.kind === 'Connector')
+              : filter === 'Closed'
+                ? all.filter((p) => p.stage === 'Closed')
+                : [...tasks, ...all.filter((p) => !active(p))]
   if (!shown.some((p) => p.id === selected)) selected = shown[0]?.id
   $('summary').textContent =
     due.length +
@@ -65,7 +97,11 @@ function draw() {
     ' open  /  ' +
     shown.length +
     ' shown'
-  $('handoff').disabled = !tasks.length
+  $('handoff').disabled = !queue(people, today, owner).length
+  $('handoff').textContent =
+    owner === 'All'
+      ? 'Download all follow-ups'
+      : 'Download ' + owner + '’s follow-ups'
   $('people').replaceChildren()
   for (const p of shown) {
     const b = button(
@@ -79,7 +115,7 @@ function draw() {
       'person',
     )
     b.setAttribute('aria-pressed', String(p.id === selected))
-    const pending = ['To ask', 'Asked'].includes(p.stage)
+    const pending = active(p)
     b.append(
       text('span', p.name),
       text(
@@ -122,6 +158,14 @@ function draw() {
     text('h2', p.name),
     text('p', p.note || 'No notes yet.', 'story'),
   )
+  if (p.contact) area.append(text('small', p.contact))
+  if (p.last) area.append(text('small', 'Last contact · ' + fmt(p.last)))
+  if (p.event) area.append(text('p', 'Event or interview · ' + fmt(p.event)))
+  if (p.next && p.stage !== 'Closed') {
+    const next = text('p', p.owner + ' · ' + p.next)
+    next.id = 'nextStep'
+    area.append(next)
+  }
   area.append(text('h3', 'Possible introductions'))
   const paths = routes(people, p)
   if (!paths.length)
@@ -167,23 +211,47 @@ function draw() {
     actions.append(
       button(
         'Mark asked · follow up in 7 days',
-        () => update({ ...p, stage: 'Asked', due: day(today, 7) }),
+        () =>
+          update({
+            ...p,
+            stage: 'Asked',
+            last: today,
+            due: day(today, 7),
+            next: 'Follow up if there’s no reply',
+          }),
         'solid',
       ),
     )
-  if (['To ask', 'Asked'].includes(p.stage)) {
+  if (active(p)) {
     area.append(
       text(
         'p',
-        (p.stage === 'Asked' ? 'Follow up by ' : 'Reach out by ') +
+        (p.stage === 'Scheduled'
+          ? 'Prepare by '
+          : p.stage === 'Asked'
+            ? 'Follow up by '
+            : 'Reach out by ') +
           fmt(p.due) +
           '.',
       ),
     )
     actions.append(
-      button('Connected', () => update({ ...p, stage: 'Connected' })),
+      button(p.stage === 'Scheduled' ? 'Event complete' : 'Connected', () =>
+        update({ ...p, stage: 'Connected', last: today, next: '' }),
+      ),
     )
   }
+  if (p.stage === 'Connected' || p.stage === 'Asked')
+    actions.append(
+      button('Schedule a date', () =>
+        edit({
+          ...p,
+          stage: 'Scheduled',
+          due: today,
+          next: 'Confirm logistics with the guest',
+        }),
+      ),
+    )
   if (p.stage === 'Connected')
     actions.append(
       button('Add an introduction', () => edit(null, p.id), 'solid'),
@@ -196,30 +264,124 @@ function draw() {
     )
   area.append(actions)
 }
-function update(p) {
-  const next = save(people, p)
-  people = next
-  selected = p.id ?? next.at(-1).id
-  dirty = true
-  $('status').textContent = 'Unsaved changes. Save a file to keep this version.'
-  $('filter').value = 'Everyone'
-  $('who').value = 'All'
+function receive(board) {
+  if (board.revision < revision) return
+  people = validate(board.people)
+  revision = board.revision
+  $('add').disabled = false
   draw()
+}
+async function refresh() {
+  if (saving || $('dialog').open || document.hidden) return
+  try {
+    const response = await fetch('/api/board', { cache: 'no-store' })
+    if (!response.ok) throw Error()
+    const board = await response.json()
+    if (saving || $('dialog').open || board.revision <= revision) {
+      if (!saving && $('status').dataset.offline && board.revision === revision)
+        $('status').textContent = 'Back online'
+      return
+    }
+    receive(board)
+    $('status').textContent = 'Private list · Up to date'
+  } catch {
+    $('status').dataset.offline = 'yes'
+    $('status').textContent =
+      'Can’t sync right now. Retrying automatically. Check your connection or sign in again.'
+  }
+}
+async function update(p) {
+  if (saving) return
+  const inForm = $('dialog').open
+  const output = inForm ? $('error') : $('status')
+  try {
+    let next = save(people, p)
+    if (team) {
+      saving = true
+      $('save').disabled = $('dismiss').disabled = true
+      $('edit').inert = true
+      $('add').disabled = true
+      $('detail').inert = true
+      output.textContent = 'Saving…'
+      const before = inForm ? original : people.find((x) => x.id === p.id)
+      const response = await fetch('/api/board', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ before, person: p }),
+        signal: AbortSignal.timeout(15000),
+      })
+      const board = await response.json()
+      if (response.status === 409) {
+        receive(board)
+        const latest = people.find((x) => x.id === p.id)
+        if (inForm) {
+          $('latest').hidden = false
+          $('latest').onclick = () => edit(latest)
+        }
+        throw Error(
+          'Someone edited this guest. Your change wasn’t saved.\nLatest entry: ' +
+            [
+              latest?.name,
+              latest?.owner,
+              latest?.stage,
+              latest?.due,
+              latest?.contact,
+              latest?.next,
+              latest?.note,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+        )
+      }
+      if (!response.ok)
+        throw Error(board.error || 'Check your connection and try again.')
+      receive(board)
+      selected = board.id
+      $('status').textContent = 'Saved to the private list'
+    } else {
+      people = next
+      selected = p.id ?? next.at(-1).id
+      dirty = true
+      $('status').textContent =
+        'Unsaved changes. Save a file to keep this version.'
+    }
+    if (inForm) {
+      $('dialog').close()
+      $('filter').value = 'Everyone'
+      $('who').value = 'All'
+      $('search').value = ''
+    }
+    draw()
+  } catch (err) {
+    output.textContent =
+      err.name === 'Error'
+        ? err.message
+        : 'Couldn’t confirm the save. Check your connection and try again.'
+  } finally {
+    saving = false
+    $('edit').inert = $('detail').inert = false
+    $('add').disabled = $('save').disabled = $('dismiss').disabled = false
+  }
 }
 function edit(p, via) {
   editing = p?.id
+  original = people.find((x) => x.id === editing)
+  $('latest').hidden = true
   $('heading').textContent = p ? 'Edit person' : 'Add someone'
   const values = p || {
     name: '',
     note: '',
+    contact: '',
+    last: '',
+    event: '',
+    next: '',
     kind: 'Interview',
-    owner: 'Max',
+    owner: $('who').value === 'Esteban' ? 'Esteban' : 'Max',
     stage: 'To ask',
     due: today,
     via: via ? [via] : [],
   }
-  for (const key of ['name', 'note', 'kind', 'owner', 'stage', 'due'])
-    $(key).value = values[key]
+  for (const key of fields) $(key).value = values[key]
   $('via').replaceChildren()
   for (const contact of people.filter((x) => x.id !== editing)) {
     const label = text('label', ''),
@@ -233,7 +395,8 @@ function edit(p, via) {
   if (!$('via').children.length)
     $('via').textContent = 'Add other people to link them here.'
   $('error').textContent = ''
-  $('dialog').showModal()
+  if (!$('dialog').open) $('dialog').showModal()
+  $('dialog').scrollTop = 0
 }
 $('edit').onsubmit = (e) => {
   e.preventDefault()
@@ -244,10 +407,8 @@ $('edit').onsubmit = (e) => {
         Number(x.value),
       ),
     }
-    for (const key of ['name', 'note', 'kind', 'owner', 'stage', 'due'])
-      p[key] = $(key).value
+    for (const key of fields) p[key] = $(key).value
     update(p)
-    $('dialog').close()
   } catch (err) {
     $('error').textContent = err.message
   }
@@ -266,6 +427,7 @@ function replace(next, source) {
   if (dirty && !confirm('Discard unsaved changes to this list?')) return
   people = next
   selected = next[0]?.id
+  $('search').value = ''
   mode = source
   dirty = false
   $('mode').textContent =
@@ -308,7 +470,7 @@ $('file').onchange = async (e) => {
   }
 }
 window.addEventListener('beforeunload', (e) => {
-  if (dirty) {
+  if (dirty || saving || $('dialog').open) {
     e.preventDefault()
     e.returnValue = true
   }
@@ -331,4 +493,18 @@ $('date').textContent =
     day: 'numeric',
     year: 'numeric',
   })
-draw()
+$('search').oninput = draw
+$('dialog').oncancel = (e) => {
+  if (saving) e.preventDefault()
+}
+if (team) {
+  for (const id of ['clear', 'load', 'file', 'demo']) $(id).hidden = true
+  $('mode').textContent = 'Private guest list'
+  $('storage').textContent = 'Changes save online. Keep downloads private.'
+  $('export').textContent = 'Download backup'
+  $('add').disabled = true
+  $('status').textContent = 'Opening private list…'
+  refresh()
+  setInterval(refresh, 15000)
+  document.addEventListener('visibilitychange', refresh)
+} else draw()

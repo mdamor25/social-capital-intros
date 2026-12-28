@@ -1,21 +1,17 @@
-# The Social Capital · Introductions
+# The Social Capital
 
-Esteban and I run The Social Capital. When we wrap up a call, sometimes the person we just talked to would be a great guest. Sometimes they know three other people we should talk to. I wanted a way to keep track of both without us reaching out to the same person twice.
+Esteban and I host fireside chats and Q&As with founders and CEOs. If someone offers to introduce us to a guest, I want to remember who offered and whether Esteban already followed up.
 
-[Open the guest list](https://mdamor25.github.io/social-capital-intros/)
+[Try it with sample guests](https://mdamor25.github.io/social-capital-intros/) · [Our first event at Villanova](https://maxwelldamore.online/#entrepreneurship)
 
-The sample starts with Noor. Two people mentioned her, but only one of them has spoken with us. Mark Drew as connected and go back to Noor. There's another way to reach her now, and she still only shows up once on the follow-up list.
+A guest can come up in a few different conversations. We keep one entry for that person and link everyone who mentioned them. Once we have a date, we can assign prep to one of us and set a separate deadline for it.
 
-### How the handoff works
+The public demo resets when you refresh. **Save file** keeps a copy on your device. The download includes contact info and notes in plain text, so keep real lists out of GitHub.
 
-One of us owns each follow-up. The list can be filtered by owner, by what's due, or just by people who can make introductions. The text download gives that owner all their open follow-ups, including the next date and the shortest known route.
+The private version saves online. If we both edit the same guest, the second person gets to see what changed before anything gets overwritten.
 
-The full list travels as a JSON file. Start blank for a new list, save it privately and open it again next time. There's no shared server yet. If two people work from separate copies, nothing merges their edits. The export contains the notes in plain text, so keep real lists out of GitHub.
+[Introductions](./intros.mjs) · [Edit checks](./changes.mjs)
 
-### Still working on
+Run `node --test` with Node 20+. To open the demo locally, run `python -m http.server 8000 --bind 127.0.0.1` and visit [localhost:8000](http://localhost:8000).
 
-I'd like to handle two edits to the same introduction without making somebody sort through two copies of the file. For now, pass one current copy back and forth.
-
-[How introductions are traced](./intros.mjs) · [Tests](./intros.test.mjs)
-
-Run `node --test` with Node 20 or later. For local use, run `python -m http.server 8000 --bind 127.0.0.1` and open [localhost:8000](http://localhost:8000). All sample contacts are fictional. Built with Codex assistance.
+Built with Codex assistance.

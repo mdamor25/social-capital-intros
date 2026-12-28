@@ -1,5 +1,12 @@
 // A person gets one next step, even if several people can introduce them.
-export const stages = ['To ask', 'Asked', 'Connected', 'Closed']
+export const stages = ['To ask', 'Asked', 'Connected', 'Scheduled', 'Closed']
+export const active = (p) => ['To ask', 'Asked', 'Scheduled'].includes(p.stage)
+export const action = (p) =>
+  ({
+    'To ask': 'Reach out to ',
+    Asked: 'Follow up with ',
+    Scheduled: 'Prepare for ',
+  })[p.stage]
 export const owners = ['Max', 'Esteban']
 export const kinds = ['Connector', 'Interview', 'Campus event', 'Both']
 const clean = (name) =>
@@ -69,6 +76,10 @@ export function sample(today) {
     due: day(today, offset),
     via,
     note,
+    contact: '',
+    next: '',
+    event: '',
+    last: '',
   }))
 }
 export function validate(list) {
@@ -104,7 +115,24 @@ export function validate(list) {
       !kinds.includes(row.kind)
     )
       throw Error('Check the owner, type and status.')
+    if (typeof row.due !== 'string') throw Error('Check the follow-up date.')
     day(row.due)
+    for (const key of ['event', 'last']) {
+      if (row[key] === undefined || row[key] === '') continue
+      if (typeof row[key] !== 'string') throw Error('Check the dates.')
+      day(row[key])
+    }
+    if (row.stage === 'Scheduled' && !row.event)
+      throw Error('Add the event or interview date.')
+    if (row.stage === 'Scheduled' && row.due > row.event)
+      throw Error('Set the prep date on or before the event.')
+    for (const key of ['contact', 'next']) {
+      if (
+        row[key] !== undefined &&
+        (typeof row[key] !== 'string' || row[key].length > 240)
+      )
+        throw Error('Check the contact and next step.')
+    }
     if (!Array.isArray(row.via) || row.via.length !== new Set(row.via).size)
       throw Error('Check the introductions.')
     names.add(key)
@@ -123,16 +151,35 @@ export function validate(list) {
     done.add(id)
   }
   list.forEach((p) => visit(p.id))
-  return list.map(({ id, name, kind, owner, stage, due, via, note }) => ({
-    id,
-    name: name.trim(),
-    kind,
-    owner,
-    stage,
-    due,
-    via: [...via],
-    note: note.trim(),
-  }))
+  return list.map(
+    ({
+      id,
+      name,
+      kind,
+      owner,
+      stage,
+      due,
+      via,
+      note,
+      contact = '',
+      next = '',
+      event = '',
+      last = '',
+    }) => ({
+      id,
+      name: name.trim(),
+      kind,
+      owner,
+      stage,
+      due,
+      via: [...via],
+      note: note.trim(),
+      contact: contact.trim(),
+      next: next.trim(),
+      event,
+      last,
+    }),
+  )
 }
 export function save(list, row) {
   const id = row.id ?? Math.max(0, ...list.map((p) => p.id)) + 1
@@ -155,18 +202,15 @@ export function routes(list, target) {
       person = byId.get(path[0])
     if (!person || seen.has(person.id) || person.stage === 'Closed') continue
     seen.add(person.id)
-    if (person.stage === 'Connected') paths.push(path.map((id) => byId.get(id)))
+    if (['Connected', 'Scheduled'].includes(person.stage))
+      paths.push(path.map((id) => byId.get(id)))
     else for (const id of person.via) queue.push([id, ...path])
   }
   return paths
 }
 export function queue(list, today, owner = 'All') {
   return list
-    .filter(
-      (p) =>
-        ['Asked', 'To ask'].includes(p.stage) &&
-        (owner === 'All' || p.owner === owner),
-    )
+    .filter((p) => active(p) && (owner === 'All' || p.owner === owner))
     .sort((a, b) => a.due.localeCompare(b.due) || a.id - b.id)
     .map((p) => ({ ...p, dueNow: p.due <= today, paths: routes(list, p) }))
 }
@@ -179,15 +223,15 @@ export function handoff(list, today, owner) {
           ? 'No confirmed route'
           : 'Direct'
       return [
-        p.due +
-          ' · ' +
-          p.owner +
-          ' · ' +
-          (p.stage === 'Asked' ? 'Follow up with ' : 'Reach out to ') +
-          p.name,
+        p.due + ' · ' + p.owner + ' · ' + action(p) + p.name,
         p.kind + ' · ' + via,
+        p.event && 'Event: ' + p.event,
+        p.next,
+        p.contact,
         p.note,
-      ].join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
     })
     .join('\n\n')
 }
