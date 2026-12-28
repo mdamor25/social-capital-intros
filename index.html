@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Social Capital · Introductions</title>
+    <link rel="stylesheet" href="paper.css" />
+    <script type="module" src="desk.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>The Social Capital</strong>
+        <div class="tools">
+          <button id="export">Save file</button
+          ><button id="load">Open file</button
+          ><input type="file" id="file" accept=".json" hidden /><button
+            id="clear"
+          >
+            Start blank
+          </button>
+        </div>
+      </header>
+      <div class="mast">
+        <div>
+          <p id="date"></p>
+          <h1>Introductions</h1>
+        </div>
+        <button class="solid" id="add">+ Add someone</button>
+      </div>
+      <div class="bar">
+        <label
+          >Assigned to
+          <select id="who">
+            <option>All</option>
+            <option>Max</option>
+            <option>Esteban</option>
+          </select></label
+        >
+        <label
+          >Show
+          <select id="filter">
+            <option>Everyone</option>
+            <option>Due now</option>
+            <option>Connectors</option>
+            <option>Closed</option>
+          </select></label
+        >
+        <button id="handoff">Download follow-ups ↓</button>
+      </div>
+      <div class="columns">
+        <div>
+          <p id="summary" aria-live="polite"></p>
+          <div id="people"></div>
+        </div>
+        <section><div id="detail"></div></section>
+      </div>
+      <footer>
+        <span id="mode">Sample contacts · All names are fictional</span
+        ><span
+          >In this tab only. Save a file before leaving. Nothing is sent.</span
+        ><button id="demo">Load sample</button>
+      </footer>
+      <p id="status" role="status"></p>
+      <dialog id="dialog">
+        <form id="edit">
+          <div class="split">
+            <h2 id="heading">Add someone</h2>
+            <button type="button" id="dismiss">Close</button>
+          </div>
+          <label>Name<input id="name" required maxlength="80" /></label>
+          <div class="two">
+            <label>Interested in<select id="kind"></select></label
+            ><label>Assigned to<select id="owner"></select></label
+            ><label>Status<select id="stage"></select></label
+            ><label>Next touch<input type="date" id="due" required /></label>
+          </div>
+          <fieldset>
+            <legend>Who could introduce us?</legend>
+            <div id="via"></div>
+          </fieldset>
+          <label
+            >What should we ask about?<textarea
+              rows="3"
+              maxlength="650"
+              id="note"
+            ></textarea>
+          </label>
+          <p id="error" role="alert"></p>
+          <button class="solid">Save person</button>
+        </form>
+      </dialog>
+    </main>
+  </body>
+</html>
